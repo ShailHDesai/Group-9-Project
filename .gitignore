@@ -1,0 +1,21 @@
+# This repo holds the code only. The project folder also has course PDFs, the
+# team's datasets and run outputs, so everything is ignored by default and the
+# code is let back in below.
+/*
+!/.gitignore
+!/README.md
+!/scripts/
+!/dashboard/
+
+# Dashboard: the page itself, not the data files built from our results.
+/dashboard/*
+!/dashboard/Group9_Dashboard.html
+
+# Secrets: scripts/.env holds the GenAI Studio API key. Never commit it.
+# (.env.example has only a placeholder and is safe to commit.)
+.env
+*.key
+
+# Python caches
+__pycache__/
+*.pyc

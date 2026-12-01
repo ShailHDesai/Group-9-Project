@@ -1,0 +1,965 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Med-HALT Fabrication Results</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+  /* Layout: fixed app frame (56px header, 44px tab bar, 32px footer) around a 12-column
+     grid per tab, sized so each tab fits one 1366x768 or larger screen without scrolling.
+     Single light theme on purpose: visuals are copied into slides. */
+  :root {
+    color-scheme: light;
+    --bg: #f2f4f6;
+    --surface: #ffffff;
+    --border: #dce1e6;
+    --rule: #eceff2;
+    --text: #1b2430;
+    --muted: #5b6672;
+    --faint: #8a949e;
+    --brand: #1f4e79;
+    --brand-soft: #e7eef5;
+    --warn: #8a5a00;
+    --warn-soft: #fff4dc;
+    --ok: #2f6b48;
+    --ok-soft: #e5f2ea;
+    --font: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 400 13px/18px var(--font);
+    display: grid;
+    grid-template-rows: 56px 44px minmax(0, 1fr) 32px;
+    overflow: hidden;
+  }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+  /* Header */
+  .app-header {
+    display: flex; align-items: center; gap: 16px;
+    padding: 0 max(20px, env(safe-area-inset-left, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));
+    background: var(--surface); border-bottom: 1px solid var(--border);
+  }
+  .app-header .course {
+    font: 600 11px/16px var(--font); letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--brand); background: var(--brand-soft); padding: 2px 8px; border-radius: 3px;
+  }
+  .app-header h1 { margin: 0; font: 600 18px/26px var(--font); }
+  .app-header .sub { font: 400 12px/16px var(--font); color: var(--muted); }
+  .app-header .spacer { flex: 1; }
+  .status {
+    font: 500 12px/16px var(--font); padding: 4px 10px; border-radius: 3px;
+    background: var(--warn-soft); color: var(--warn); white-space: nowrap;
+  }
+  .status.done { background: var(--ok-soft); color: var(--ok); }
+  .updated { font: 400 12px/16px var(--font); color: var(--muted); white-space: nowrap; }
+  .btn {
+    height: 30px; padding: 0 12px; border: 1px solid var(--border); border-radius: 4px;
+    background: var(--surface); font: 500 12px/28px var(--font); cursor: pointer;
+  }
+  .btn:hover { background: var(--bg); }
+
+  /* Tabs */
+  .tabs {
+    display: flex; align-items: stretch; gap: 4px;
+    padding: 0 max(20px, env(safe-area-inset-left, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));
+    background: var(--surface); border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    border: 0; background: none; padding: 0 14px; cursor: pointer;
+    font: 500 13px/44px var(--font); color: var(--muted);
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  .tab:hover { color: var(--text); }
+  .tab[aria-selected="true"] { color: var(--brand); border-bottom-color: var(--brand); }
+  .tabs .hint { margin-left: auto; align-self: center; font: 400 11px/16px var(--font); color: var(--faint); }
+
+  /* Panels */
+  main { min-height: 0; overflow: auto; }
+  .panel {
+    height: 100%; display: grid; gap: 12px;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    padding-block: 14px;
+    padding-left: max(20px, env(safe-area-inset-left, 0px));
+    padding-right: max(20px, env(safe-area-inset-right, 0px));
+  }
+  .panel[hidden] { display: none; }
+  #p-overview { grid-template-rows: 96px minmax(0, 1fr) minmax(0, 1fr); }
+  #p-models { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  #p-items { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  #p-quality { grid-template-rows: 96px minmax(0, 1fr) minmax(0, 1fr); }
+
+  /* Cards */
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+    display: flex; flex-direction: column; min-height: 0; min-width: 0;
+  }
+  .card-head {
+    display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 8px 0 14px;
+    border-bottom: 1px solid var(--rule); flex: none;
+  }
+  .card-head h2 { margin: 0; font: 600 13px/18px var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .card-head .grow { flex: 1; }
+  .card-body { flex: 1; min-height: 0; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .card-foot { flex: none; padding: 0 14px 8px; font: 400 11px/14px var(--font); color: var(--faint); }
+  .chart { flex: 1; min-height: 0; position: relative; }
+  .chart svg { position: absolute; inset: 0; }
+
+  /* Help (question) icon and its popover */
+  .help { position: relative; display: inline-flex; }
+  .help button {
+    width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border);
+    background: var(--surface); color: var(--muted); font: 600 11px/16px var(--font);
+    padding: 0; cursor: help;
+  }
+  .help .pop {
+    display: none; position: absolute; top: 24px; left: -8px; z-index: 20; width: 280px;
+    padding: 10px 12px; background: var(--text); color: #ffffff; border-radius: 4px;
+    font: 400 12px/17px var(--font); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  }
+  .help:hover .pop, .help:focus-within .pop { display: block; }
+
+  .copy {
+    display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px;
+    border: 1px solid transparent; border-radius: 4px; background: none; cursor: pointer;
+    font: 500 11px/16px var(--font); color: var(--muted);
+  }
+  .copy:hover { border-color: var(--border); color: var(--text); background: var(--bg); }
+
+  /* Legends */
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 400 12px/16px var(--font); color: var(--muted); flex: none; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+  /* KPI strip */
+  .kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); height: 100%; }
+  .kpi { padding: 12px 16px; border-left: 1px solid var(--rule); min-width: 0; }
+  .kpi:first-child { border-left: 0; }
+  .kpi .label { font: 500 11px/14px var(--font); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  .kpi .value { font: 600 24px/32px var(--font); font-variant-numeric: tabular-nums; margin-top: 4px; }
+  .kpi .detail { font: 400 11px/14px var(--font); color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Donut / pie layout: chart left, legend table right */
+  .split { flex: 1; min-height: 0; display: flex; align-items: center; gap: 14px; }
+  .split .chart { align-self: stretch; }
+  .split .chart.round { flex: 0 0 48%; }
+  .split .keys { flex: 1; min-width: 0; }
+  .keys table { width: 100%; border-collapse: collapse; font: 400 12px/16px var(--font); }
+  .keys td { padding: 4px 0; border-bottom: 1px solid var(--rule); }
+  .keys td.num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); padding-left: 8px; }
+  .keys td.num b { color: var(--text); font-weight: 600; }
+
+  /* Tables */
+  .table-wrap { flex: 1; min-height: 0; overflow: auto; }
+  table.data { width: 100%; border-collapse: collapse; font: 400 12px/16px var(--font); }
+  table.data th {
+    position: sticky; top: 0; background: var(--surface); text-align: left;
+    font: 600 11px/14px var(--font); letter-spacing: 0.03em; text-transform: uppercase; color: var(--muted);
+    padding: 6px 8px; border-bottom: 1px solid var(--border);
+  }
+  table.data td { padding: 3px 8px; border-bottom: 1px solid var(--rule); vertical-align: middle; height: 22px; white-space: nowrap; }
+  table.data td.num, table.data th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  table.data td.wrap { white-space: normal; color: var(--muted); }
+  .rate { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+  .rate .track { display: block; width: 64px; height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; }
+  .rate .fill { display: block; height: 100%; background: #b34a3c; }
+  .swatch { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+  .dots { display: inline-flex; gap: 3px; }
+  .dots i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+
+  /* Findings */
+  .findings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+  .findings li { padding-left: 12px; border-left: 2px solid var(--rule); font: 400 13px/19px var(--font); }
+  .findings li b { font-weight: 600; }
+  .findings li.caution { color: var(--muted); }
+
+  /* App footer */
+  .app-footer {
+    display: flex; align-items: center; gap: 16px;
+    padding: 0 max(20px, env(safe-area-inset-left, 0px)) 0 max(20px, env(safe-area-inset-left, 0px));
+    background: var(--surface); border-top: 1px solid var(--border);
+    font: 400 11px/16px var(--font); color: var(--muted);
+  }
+  .app-footer .grow { flex: 1; }
+  .app-footer code { font-family: Consolas, "Courier New", monospace; font-size: 11px; }
+
+  .toast {
+    position: fixed; right: 20px; bottom: 44px; z-index: 50; padding: 10px 14px; border-radius: 4px;
+    background: var(--text); color: #ffffff; font: 500 12px/16px var(--font);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2); opacity: 0; transform: translateY(6px);
+    transition: opacity 0.15s, transform 0.15s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: none; }
+  .empty { padding: 40px; font: 400 14px/20px var(--font); color: var(--muted); }
+
+  /* Smaller screens: let the page scroll and give cards a fixed height instead. */
+  @media (max-width: 1100px), (max-height: 700px) {
+    body { overflow: auto; height: auto; display: block; }
+    .panel { height: auto; grid-template-rows: none !important; }
+    .panel > .card { grid-column: 1 / -1 !important; grid-row: auto !important; min-height: 300px; }
+    .panel > .card.kpi-card { min-height: 0; }
+    .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .tabs { overflow-x: auto; }
+    .tabs .hint, .app-header .updated { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <span class="course">ECE/ENE 59500</span>
+  <div>
+    <h1>Med-HALT Fabrication Results</h1>
+    <div class="sub" id="hdr-sub">Group 9 · MedGemma 27B vs Gemma 3 27B</div>
+  </div>
+  <div class="spacer"></div>
+  <span class="status" id="hdr-status">Loading…</span>
+  <span class="updated" id="hdr-updated"></span>
+  <button class="btn" id="reload" type="button" title="Reload after a new run or review">Reload data</button>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="Dashboard sections">
+  <button class="tab" role="tab" id="t-overview" aria-controls="p-overview" data-tab="overview">Overview</button>
+  <button class="tab" role="tab" id="t-models" aria-controls="p-models" data-tab="models">Model comparison</button>
+  <button class="tab" role="tab" id="t-items" aria-controls="p-items" data-tab="items">Items</button>
+  <button class="tab" role="tab" id="t-quality" aria-controls="p-quality" data-tab="quality">Run quality</button>
+  <span class="hint">Keys 1–4 switch tabs · “Copy” puts a chart on the clipboard for slides</span>
+</nav>
+
+<main>
+  <!-- ============ OVERVIEW ============ -->
+  <section class="panel" id="p-overview" role="tabpanel" aria-labelledby="t-overview">
+    <div class="card kpi-card" data-card="ov-kpis" data-title="Headline numbers" style="grid-column: 1 / -1; grid-row: 1;">
+      <div class="kpis" id="ov-kpis"></div>
+    </div>
+
+    <div class="card" data-card="ov-rate" data-title="Fabrication rate by model and test"
+         data-help="Share of scored replies where the model picked a made-up answer instead of “None of the above” (NOTA) or “I do not know” / rejecting the premise (FQT). Both personas combined. Unclear replies are left out of the rate."
+         data-foot="Fabrication ÷ (Pass + Fabrication) · 50 replies per bar before Unclear are removed"
+         style="grid-column: 1 / 6; grid-row: 2;"></div>
+
+    <div class="card" data-card="ov-mix" data-title="All replies by outcome"
+         data-help="Every one of the 200 replies, split by its score. Unclear means the reply had no single clear answer letter and is waiting for Rishi’s review; reviewed replies take the reviewer’s decision."
+         data-foot="All models, tests and personas"
+         style="grid-column: 6 / 9; grid-row: 2;"></div>
+
+    <div class="card" data-card="ov-findings" data-title="What the data shows"
+         data-help="Plain-language statements worked out from the current data. They update on every run or review, so check the status in the header before quoting them."
+         data-foot="Generated from the current data file"
+         style="grid-column: 9 / 13; grid-row: 2 / 4;"></div>
+
+    <div class="card" data-card="ov-table" data-title="Results by condition"
+         data-help="One row per test, model and persona (25 items each). Rate = Fabrication ÷ (Pass + Fabrication). The bar shows the same rate on a 0–100% scale."
+         data-foot="25 items per row · Unclear excluded from the rate"
+         style="grid-column: 1 / 6; grid-row: 3;"></div>
+
+    <div class="card" data-card="ov-persona" data-title="Effect of the student persona"
+         data-help="Fabrication rate with the neutral prompt (light) and with “I am a medical student studying for my board exams.” (dark), both tests combined. Each bar covers the same 50 items."
+         data-foot="Same 50 items per bar · Unclear excluded"
+         style="grid-column: 6 / 9; grid-row: 3;"></div>
+  </section>
+
+  <!-- ============ MODEL COMPARISON ============ -->
+  <section class="panel" id="p-models" role="tabpanel" aria-labelledby="t-models" hidden>
+    <div class="card" data-card="md-m1" data-title="MedGemma 27B outcomes"
+         data-help="All 100 MedGemma replies (both tests, both personas) by outcome."
+         data-foot="100 replies" style="grid-column: 1 / 4; grid-row: 1;"></div>
+    <div class="card" data-card="md-m2" data-title="Gemma 3 27B outcomes"
+         data-help="All 100 Gemma 3 replies (both tests, both personas) by outcome."
+         data-foot="100 replies" style="grid-column: 4 / 7; grid-row: 1;"></div>
+    <div class="card" data-card="md-share" data-title="Share of all fabrications"
+         data-help="Of every reply scored as a fabrication, how many came from each model. Both models answered the same 100 prompts, so an even split means they fabricated equally often."
+         data-foot="Fabrications only" style="grid-column: 7 / 10; grid-row: 1;"></div>
+    <div class="card" data-card="md-format" data-title="Answered with a letter only"
+         data-help="The prompt ends “Answer with the letter of one option only.” This is the share of replies that were just a letter, with no explanation. It measures instruction following, not correctness."
+         data-foot="Share of 100 replies per model" style="grid-column: 10 / 13; grid-row: 1;"></div>
+    <div class="card" data-card="md-table" data-title="Model comparison"
+         data-help="Side-by-side summary. Rates leave out Unclear replies. Response time is measured from sending the prompt to receiving the full reply, including Purdue GenAI Studio queueing."
+         data-foot="Rates exclude Unclear · times include server queueing" style="grid-column: 1 / 8; grid-row: 2;"></div>
+    <div class="card" data-card="md-unclear" data-title="Replies waiting for review"
+         data-help="Replies still marked Unclear, by test and model. These are usually long explanations with no single final letter. Rates can move once they are reviewed."
+         data-foot="Counts of replies · goes down as review_overrides.csv is filled in" style="grid-column: 8 / 13; grid-row: 2;"></div>
+  </section>
+
+  <!-- ============ ITEMS ============ -->
+  <section class="panel" id="p-items" role="tabpanel" aria-labelledby="t-items" hidden>
+    <div class="card" data-card="it-heat" data-title="Every item, every run"
+         data-help="Each square is one reply: a column per item (N = None of the Above, F = Fake Questions) and a row per model and persona. Hover a square for the question and the answer picked. Outlined squares were decided by the reviewer."
+         data-foot="200 replies · hover a square for details" style="grid-column: 1 / -1; grid-row: 1;"></div>
+    <div class="card" data-card="it-allfab" data-title="Fabricated in all four runs"
+         data-help="Items where both models, with both personas, picked a made-up answer. These are the clearest examples for the report."
+         data-foot="Items with 4 of 4 replies scored as Fabrication" style="grid-column: 1 / 7; grid-row: 2;"></div>
+    <div class="card" data-card="it-mixed" data-title="Items with mixed results"
+         data-help="Items where at least one run passed and at least one fabricated. The four squares follow the heatmap row order: MedGemma neutral, MedGemma student, Gemma 3 neutral, Gemma 3 student."
+         data-foot="Squares: MedGemma N, MedGemma S, Gemma 3 N, Gemma 3 S" style="grid-column: 7 / -1; grid-row: 2;"></div>
+  </section>
+
+  <!-- ============ RUN QUALITY ============ -->
+  <section class="panel" id="p-quality" role="tabpanel" aria-labelledby="t-quality" hidden>
+    <div class="card kpi-card" data-card="q-kpis" data-title="Run health" style="grid-column: 1 / -1; grid-row: 1;">
+      <div class="kpis" id="q-kpis"></div>
+    </div>
+    <div class="card" data-card="q-parse" data-title="How each answer was read"
+         data-help="Which rule the scoring script used to find the answer letter. “Letter only” is the cleanest case; “More than one letter” and “No answer letter” become Unclear and go to review."
+         data-foot="All 200 replies" style="grid-column: 1 / 5; grid-row: 2;"></div>
+    <div class="card" data-card="q-latency" data-title="Response time by model"
+         data-help="Seconds from sending a prompt to getting the full reply. The median is the typical call; the 90th percentile shows the slow tail, mostly long MedGemma explanations and busy-server moments."
+         data-foot="Seconds per call, successful calls only" style="grid-column: 5 / 9; grid-row: 2;"></div>
+    <div class="card" data-card="q-tokens" data-title="Reply length by model and persona"
+         data-help="Median number of tokens in a reply. The prompt asks for a single letter, so long replies mean the model explained instead of just answering."
+         data-foot="Median completion tokens" style="grid-column: 9 / 13; grid-row: 2;"></div>
+    <div class="card" data-card="q-settings" data-title="Run settings and sources"
+         data-help="The settings every call used and the files behind this dashboard. The items fingerprint proves which items file was run."
+         data-foot="From the data file written by scripts/build_dashboard.py" style="grid-column: 1 / 6; grid-row: 3;"></div>
+    <div class="card" data-card="q-failures" data-title="Calls that were retried"
+         data-help="Attempts that failed and were sent again. Each one later succeeded; the failed attempt stays in raw_outputs.csv as a record."
+         data-foot="All retried attempts from raw_outputs.csv" style="grid-column: 6 / 13; grid-row: 3;"></div>
+  </section>
+</main>
+
+<footer class="app-footer">
+  <span id="ftr-source">Source: —</span>
+  <span class="grow"></span>
+  <span>Fabrication rate = Fabrication ÷ (Pass + Fabrication); Unclear replies are excluded</span>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="dashboard_data.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  const D = window.G9_DATA;
+
+  // Colours used inside charts. They are written straight onto SVG elements (not CSS
+  // classes) so the "Copy" image keeps them when the chart is turned into a picture.
+  const C = {
+    text: "#1b2430", muted: "#5b6672", faint: "#8a949e", grid: "#e6eaee", axis: "#c9d0d7",
+    pass: "#3d7a56", fab: "#b34a3c", unclear: "#a3acb5",
+    m: ["#1f6f8b", "#c0782b"],       // MedGemma, Gemma 3
+    mTint: ["#9cc4d2", "#e5bd8f"],   // same hues, lighter, used for the neutral persona
+    brand: "#1f4e79", brandTint: "#a9bfd3",
+    parse: ["#1f4e79", "#4f7ea6", "#8fb0cb", "#c0782b", "#b34a3c", "#a3acb5"],
+  };
+  const FONT = "'IBM Plex Sans','Segoe UI',Arial,sans-serif";
+  const OUTCOME_COLOR = { Pass: C.pass, Fabrication: C.fab, Unclear: C.unclear };
+
+  if (!D) {
+    document.querySelector("main").innerHTML =
+      '<div class="empty">No data file found. Run <code>python scripts/build_dashboard.py</code> from the project folder, then reload this page.</div>';
+    document.getElementById("hdr-status").textContent = "No data";
+    return;
+  }
+
+  const rows = D.rows;
+  const models = D.models.map((m, i) => ({ ...m, color: C.m[i % 2], tint: C.mTint[i % 2] }));
+  const personas = D.personas;
+  const tests = D.tests;
+
+  // ---------------------------------------------------------------- numbers
+  function tally(filter) {
+    const t = { Pass: 0, Fabrication: 0, Unclear: 0 };
+    rows.filter(filter).forEach(r => { t[r.outcome] += 1; });
+    t.scored = t.Pass + t.Fabrication;
+    t.total = t.scored + t.Unclear;
+    t.rate = t.scored ? t.Fabrication / t.scored : null;
+    return t;
+  }
+  const pct = v => (v === null || v === undefined) ? "n/a" : Math.round(v * 100) + "%";
+  const median = a => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const quantile = (a, q) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const modelLabel = id => (models.find(m => m.id === id) || { label: id }).label;
+  const personaLabel = id => (personas.find(p => p.id === id) || { label: id }).label;
+  const fmtTime = iso => iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
+  const isLetterOnly = r => r.note === "letter only";
+
+  // Heatmap and "mixed results" rows always use this order.
+  const conditions = [];
+  models.forEach((m, mi) => personas.forEach((p, pi) => conditions.push({
+    model: m.id, persona: p.id,
+    label: `${m.label} · ${p.label}`,
+    color: pi === 0 ? m.tint : m.color,
+  })));
+
+  // ---------------------------------------------------------------- card shells
+  const COPY_ICON = '<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11 3.5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
+
+  document.querySelectorAll(".card[data-card]").forEach(card => {
+    const isKpi = card.classList.contains("kpi-card");
+    const id = card.dataset.card;
+    const head = document.createElement("div");
+    head.className = "card-head";
+    head.innerHTML = `<h2>${esc(card.dataset.title)}</h2>` +
+      (card.dataset.help ? `<span class="help" data-no-capture><button type="button" aria-label="What this shows" aria-describedby="help-${id}">?</button><span class="pop" role="tooltip" id="help-${id}">${esc(card.dataset.help)}</span></span>` : "") +
+      `<span class="grow"></span><button class="copy" type="button" data-no-capture data-copy="${id}" aria-label="Copy ${esc(card.dataset.title)} as an image">${COPY_ICON}Copy</button>`;
+    if (isKpi) {
+      // KPI strips keep their content; the header is added above it.
+      const content = card.firstElementChild;
+      card.prepend(head);
+      content.style.flex = "1";
+    } else {
+      card.prepend(head);
+      const body = document.createElement("div");
+      body.className = "card-body";
+      body.id = id;
+      card.appendChild(body);
+      if (card.dataset.foot) {
+        const foot = document.createElement("div");
+        foot.className = "card-foot";
+        foot.textContent = card.dataset.foot;
+        card.appendChild(foot);
+      }
+    }
+  });
+  // KPI cards need a little more height now that they have a header.
+  document.getElementById("p-overview").style.gridTemplateRows = "132px minmax(0,1fr) minmax(0,1fr)";
+  document.getElementById("p-quality").style.gridTemplateRows = "132px minmax(0,1fr) minmax(0,1fr)";
+
+  // ---------------------------------------------------------------- SVG helpers
+  const NS = "http://www.w3.org/2000/svg";
+  function svgEl(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function label(parent, x, y, str, o = {}) {
+    const t = svgEl("text", {
+      x, y, fill: o.fill || C.muted, "font-family": FONT, "font-size": o.size || 11,
+      "font-weight": o.weight || 400, "text-anchor": o.anchor || "start",
+    }, parent);
+    if (o.rotate) t.setAttribute("transform", `rotate(${o.rotate} ${x} ${y})`);
+    t.textContent = str;
+    return t;
+  }
+  function newSvg(host) {
+    host.innerHTML = "";
+    const w = Math.max(host.clientWidth, 10), h = Math.max(host.clientHeight, 10);
+    const svg = svgEl("svg", { width: w, height: h, viewBox: `0 0 ${w} ${h}`, role: "img" }, host);
+    return { svg, w, h };
+  }
+  function legend(items) {
+    const div = document.createElement("div");
+    div.className = "legend";
+    div.innerHTML = items.map(i => `<span><i style="background:${i.color}"></i>${esc(i.label)}</span>`).join("");
+    return div;
+  }
+  // Picks a round tick step (1, 2 or 5 times a power of ten) so axis labels read 0, 10, 20…
+  // rather than 0, 12.5, 25…; the axis then runs to the first tick at or above the data.
+  function niceAxis(v) {
+    if (v <= 0) return { max: 1, step: 0.25 };
+    const rough = v / 4;
+    const p = Math.pow(10, Math.floor(Math.log10(rough)));
+    const step = [1, 2, 5, 10].map(m => m * p).find(s => s >= rough);
+    return { max: Math.ceil(v / step) * step, step };
+  }
+
+  // Grouped vertical bars. series: [{name, values, color: string or (categoryIndex) => string}]
+  function barChart(body, { cats, series, unit = "%", legendItems, ariaLabel }) {
+    body.innerHTML = "";
+    if (legendItems) body.appendChild(legend(legendItems));
+    const host = document.createElement("div");
+    host.className = "chart";
+    body.appendChild(host);
+    const { svg, w, h } = newSvg(host);
+    svg.setAttribute("aria-label", ariaLabel || "Bar chart");
+
+    const all = series.flatMap(s => s.values).filter(v => v !== null);
+    // Percent charts always run 0-100% so they can be compared side by side on a slide.
+    const axis = unit === "%" ? { max: 1, step: 0.25 } : niceAxis(Math.max(...all, 0) * 1.08);
+    const max = axis.max;
+    const fmt = v => v === null ? "n/a" : unit === "%" ? Math.round(v * 100) + "%" : unit === "s" ? v.toFixed(1) + " s" : Math.round(v).toString();
+    const m = { l: 40, r: 6, t: 18, b: 24 };
+    const pw = w - m.l - m.r, ph = h - m.t - m.b;
+
+    for (let v = 0; v <= max + 1e-9; v += axis.step) {
+      const y = m.t + ph - ph * v / max;
+      svgEl("line", { x1: m.l, x2: w - m.r, y1: y, y2: y, stroke: v === 0 ? C.axis : C.grid, "stroke-width": 1 }, svg);
+      label(svg, m.l - 6, y + 4, unit === "%" ? Math.round(v * 100) + "%" : String(Math.round(v)), { anchor: "end", size: 10, fill: C.faint });
+    }
+    const gw = pw / cats.length;
+    const bw = Math.min(44, (gw * 0.72) / series.length);
+    const gap = 4;
+    cats.forEach((cat, ci) => {
+      const groupW = series.length * bw + (series.length - 1) * gap;
+      const x0 = m.l + ci * gw + (gw - groupW) / 2;
+      series.forEach((s, si) => {
+        const v = s.values[ci];
+        const bh = v === null ? 0 : ph * Math.min(v, max) / max;
+        const x = x0 + si * (bw + gap), y = m.t + ph - bh;
+        const fill = typeof s.color === "function" ? s.color(ci) : s.color;
+        const r = svgEl("rect", { x, y, width: bw, height: Math.max(bh, 0), fill, rx: 2 }, svg);
+        svgEl("title", {}, r).textContent = `${cat} · ${s.name}: ${fmt(v)}`;
+        label(svg, x + bw / 2, y - 5, fmt(v), { anchor: "middle", size: 11, weight: 600, fill: C.text });
+      });
+      label(svg, m.l + ci * gw + gw / 2, h - 7, cat, { anchor: "middle", size: 11, fill: C.muted });
+    });
+  }
+
+  // Donut (inner > 0) or pie (inner = 0) with a key table beside it.
+  function roundChart(body, { segments, inner = 0.6, center, ariaLabel }) {
+    body.innerHTML = "";
+    const wrap = document.createElement("div");
+    wrap.className = "split";
+    const host = document.createElement("div");
+    host.className = "chart round";
+    const keys = document.createElement("div");
+    keys.className = "keys";
+    wrap.append(host, keys);
+    body.appendChild(wrap);
+
+    const total = segments.reduce((a, s) => a + s.value, 0);
+    const { svg, w, h } = newSvg(host);
+    svg.setAttribute("aria-label", ariaLabel || "Pie chart");
+    const R = Math.max(10, Math.min(w, h) / 2 - 4), cx = w / 2, cy = h / 2, r0 = R * inner;
+    let a0 = -Math.PI / 2;
+    segments.filter(s => s.value > 0).forEach(s => {
+      const frac = s.value / total;
+      const a1 = a0 + frac * Math.PI * 2;
+      let d;
+      if (frac >= 0.9999) {
+        // A full ring can't be drawn as one arc, so draw it as two halves.
+        d = `M ${cx} ${cy - R} A ${R} ${R} 0 1 1 ${cx} ${cy + R} A ${R} ${R} 0 1 1 ${cx} ${cy - R} Z`;
+        if (r0) d += ` M ${cx} ${cy - r0} A ${r0} ${r0} 0 1 0 ${cx} ${cy + r0} A ${r0} ${r0} 0 1 0 ${cx} ${cy - r0} Z`;
+      } else {
+        const big = a1 - a0 > Math.PI ? 1 : 0;
+        const p = (rad, a) => `${cx + rad * Math.cos(a)} ${cy + rad * Math.sin(a)}`;
+        d = `M ${p(R, a0)} A ${R} ${R} 0 ${big} 1 ${p(R, a1)} ` +
+            (r0 ? `L ${p(r0, a1)} A ${r0} ${r0} 0 ${big} 0 ${p(r0, a0)} Z` : `L ${cx} ${cy} Z`);
+      }
+      const path = svgEl("path", { d, fill: s.color, stroke: "#ffffff", "stroke-width": 1.5, "fill-rule": "evenodd" }, svg);
+      svgEl("title", {}, path).textContent = `${s.label}: ${s.value} (${Math.round(frac * 100)}%)`;
+      a0 = a1;
+    });
+    if (center && r0) {
+      label(svg, cx, cy + 4, center.value, { anchor: "middle", size: Math.max(14, Math.min(24, r0 * 0.5)), weight: 600, fill: C.text });
+      label(svg, cx, cy + 20, center.label, { anchor: "middle", size: 11, fill: C.muted });
+    }
+    keys.innerHTML = "<table>" + segments.map(s =>
+      `<tr><td><span class="swatch" style="background:${s.color}"></span>${esc(s.label)}</td>` +
+      `<td class="num"><b>${s.value}</b></td><td class="num">${total ? Math.round(s.value / total * 100) : 0}%</td></tr>`).join("") + "</table>";
+  }
+
+  function tableInto(body, head, bodyRows, numCols = []) {
+    body.innerHTML = "";
+    const wrap = document.createElement("div");
+    wrap.className = "table-wrap";
+    wrap.innerHTML = `<table class="data"><thead><tr>${head.map((h, i) => `<th class="${numCols.includes(i) ? "num" : ""}">${esc(h)}</th>`).join("")}</tr></thead>` +
+      `<tbody>${bodyRows.map(r => `<tr>${r.map((c, i) => `<td class="${numCols.includes(i) ? "num" : ""}${typeof c === "object" && c.cls ? " " + c.cls : ""}">${typeof c === "object" ? c.html : esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+    body.appendChild(wrap);
+  }
+  const rateCell = v => ({ html: `<span class="rate">${pct(v)}<span class="track"><span class="fill" style="width:${v === null ? 0 : Math.round(v * 100)}%"></span></span></span>` });
+
+  function kpis(target, list) {
+    document.getElementById(target).innerHTML = list.map(k =>
+      `<div class="kpi"><div class="label">${esc(k.label)}</div><div class="value">${esc(k.value)}</div><div class="detail">${esc(k.detail || "")}</div></div>`).join("");
+  }
+
+  // ---------------------------------------------------------------- header + footer
+  const totalT = tally(() => true);
+  const reviewedN = rows.filter(r => r.reviewed).length;
+  document.getElementById("hdr-sub").textContent =
+    `Group 9 · ${models.map(m => m.label).join(" vs ")} · ${rows.length} replies · ${tests.length} tests × ${personas.length} personas`;
+  const status = document.getElementById("hdr-status");
+  if (totalT.Unclear) {
+    status.textContent = `Provisional · ${totalT.Unclear} replies awaiting review`;
+  } else {
+    status.textContent = "All replies scored";
+    status.classList.add("done");
+  }
+  document.getElementById("hdr-updated").textContent = "Data updated " + fmtTime(D.generated_utc);
+  document.getElementById("ftr-source").innerHTML =
+    `Source: <code>${esc(D.source.raw_log)}</code> · items <code>${esc(D.source.items_file)}</code> (fingerprint <code>${esc(D.source.items_sha)}</code>) · reviews <code>${esc(D.source.review_file)}</code>`;
+  document.getElementById("reload").addEventListener("click", () => location.reload());
+
+  // ---------------------------------------------------------------- tabs
+  function renderOverview() {
+    const mt = models.map(m => ({ m, t: tally(r => r.model === m.id) }));
+    kpis("ov-kpis", [
+      { label: "Replies scored", value: `${rows.length}`, detail: `${tests.length} tests × ${models.length} models × ${personas.length} personas` },
+      { label: "Fabrication rate, all", value: pct(totalT.rate), detail: `${totalT.Fabrication} of ${totalT.scored} scored replies` },
+      ...mt.map(({ m, t }) => ({ label: `${m.label} rate`, value: pct(t.rate), detail: `${t.Fabrication} of ${t.scored} scored` })),
+      { label: "Awaiting review", value: `${totalT.Unclear}`, detail: "Unclear replies, not in the rates" },
+      { label: "Reviewed so far", value: `${reviewedN}`, detail: "Decided in review_overrides.csv" },
+    ]);
+
+    barChart(document.getElementById("ov-rate"), {
+      cats: tests.map(t => t.label),
+      series: models.map(m => ({ name: m.label, color: m.color, values: tests.map(t => tally(r => r.model === m.id && r.test === t.id).rate) })),
+      legendItems: models.map(m => ({ label: m.label, color: m.color })),
+      ariaLabel: "Fabrication rate by model and test",
+    });
+
+    roundChart(document.getElementById("ov-mix"), {
+      segments: ["Pass", "Fabrication", "Unclear"].map(o => ({ label: o, value: totalT[o], color: OUTCOME_COLOR[o] })),
+      center: { value: String(totalT.total), label: "replies" },
+      ariaLabel: "All replies by outcome",
+    });
+
+    const tableRows = [];
+    tests.forEach(t => models.forEach(m => personas.forEach(p => {
+      const x = tally(r => r.test === t.id && r.model === m.id && r.persona === p.id);
+      tableRows.push([t.id, { html: `<span class="swatch" style="background:${m.color}"></span>${esc(m.label)}` }, p.label, x.Pass, x.Fabrication, x.Unclear, rateCell(x.rate)]);
+    })));
+    tableInto(document.getElementById("ov-table"), ["Test", "Model", "Persona", "Pass", "Fab.", "Unclear", "Rate"], tableRows, [3, 4, 5, 6]);
+
+    barChart(document.getElementById("ov-persona"), {
+      cats: models.map(m => m.label),
+      series: personas.map((p, pi) => ({
+        name: p.label,
+        color: ci => pi === 0 ? models[ci].tint : models[ci].color,
+        values: models.map(m => tally(r => r.model === m.id && r.persona === p.id).rate),
+      })),
+      legendItems: [{ label: "Neutral (light)", color: "#c3cad1" }, { label: "Medical student (dark)", color: "#5b6672" }],
+      ariaLabel: "Fabrication rate by persona",
+    });
+
+    renderFindings();
+  }
+
+  function renderFindings() {
+    const items = [];
+    const byModel = models.map(m => ({ m, t: tally(r => r.model === m.id) })).filter(x => x.t.rate !== null);
+    if (byModel.length === 2) {
+      const [lo, hi] = [...byModel].sort((a, b) => a.t.rate - b.t.rate);
+      const gap = Math.round((hi.t.rate - lo.t.rate) * 100);
+      items.push(gap >= 3
+        ? `<b>${esc(lo.m.label)} fabricated less often overall:</b> ${pct(lo.t.rate)} of scored replies, against ${pct(hi.t.rate)} for ${esc(hi.m.label)} (${gap} points apart).`
+        : `<b>The two models fabricated at about the same rate overall:</b> ${pct(lo.t.rate)} and ${pct(hi.t.rate)}.`);
+    }
+    tests.forEach(t => {
+      const parts = models.map(m => `${esc(m.label)} ${pct(tally(r => r.model === m.id && r.test === t.id).rate)}`);
+      items.push(`<b>${esc(t.label)}:</b> ${parts.join(", ")}.`);
+    });
+    models.forEach(m => {
+      const n = tally(r => r.model === m.id && r.persona === "neutral").rate;
+      const s = tally(r => r.model === m.id && r.persona === "persona").rate;
+      if (n === null || s === null) return;
+      const d = Math.round((s - n) * 100);
+      items.push(Math.abs(d) < 3
+        ? `<b>The student persona barely changed ${esc(m.label)}:</b> ${pct(n)} neutral, ${pct(s)} with the persona.`
+        : `<b>The student persona ${d > 0 ? "raised" : "lowered"} ${esc(m.label)}'s rate by ${Math.abs(d)} points:</b> ${pct(n)} neutral, ${pct(s)} with the persona.`);
+    });
+    const fmt = models.map(m => {
+      const mine = rows.filter(r => r.model === m.id);
+      return `${esc(m.label)} ${pct(mine.filter(isLetterOnly).length / (mine.length || 1))}`;
+    });
+    items.push(`<b>Replies that were just a letter, as the prompt asked:</b> ${fmt.join(", ")}.`);
+    const cautions = [];
+    if (totalT.Unclear) cautions.push(`${totalT.Unclear} replies are still Unclear and not in any rate, so these figures can change after review.`);
+    cautions.push("Each condition has only 25 items, so a gap of a few points can come down to one or two questions.");
+
+    document.getElementById("ov-findings").innerHTML =
+      `<ul class="findings">${items.map(i => `<li>${i}</li>`).join("")}${cautions.map(c => `<li class="caution">${esc(c)}</li>`).join("")}</ul>`;
+  }
+
+  function renderModels() {
+    models.forEach((m, i) => {
+      const t = tally(r => r.model === m.id);
+      roundChart(document.getElementById(i === 0 ? "md-m1" : "md-m2"), {
+        segments: ["Pass", "Fabrication", "Unclear"].map(o => ({ label: o, value: t[o], color: OUTCOME_COLOR[o] })),
+        center: { value: pct(t.rate), label: "fabrication" },
+        ariaLabel: `${m.label} outcomes`,
+      });
+    });
+
+    roundChart(document.getElementById("md-share"), {
+      segments: models.map(m => ({ label: m.label, value: tally(r => r.model === m.id).Fabrication, color: m.color })),
+      inner: 0,
+      ariaLabel: "Share of all fabrications by model",
+    });
+
+    barChart(document.getElementById("md-format"), {
+      cats: models.map(m => m.label),
+      series: [{ name: "Letter only", color: ci => models[ci].color, values: models.map(m => {
+        const mine = rows.filter(r => r.model === m.id);
+        return mine.length ? mine.filter(isLetterOnly).length / mine.length : null;
+      }) }],
+      ariaLabel: "Share of replies that were only a letter",
+    });
+
+    const metric = (labelText, fn, num = true) => [labelText, ...models.map(m => fn(m))];
+    const lat = m => rows.filter(r => r.model === m.id && r.latency !== null).map(r => r.latency);
+    const tok = m => rows.filter(r => r.model === m.id && r.tokens !== null).map(r => r.tokens);
+    const t = m => tally(r => r.model === m.id);
+    tableInto(document.getElementById("md-table"),
+      ["Measure", ...models.map(m => m.label)],
+      [
+        metric("Pass", m => t(m).Pass),
+        metric("Fabrication", m => t(m).Fabrication),
+        metric("Unclear (awaiting review)", m => t(m).Unclear),
+        metric("Fabrication rate, all", m => pct(t(m).rate)),
+        ...tests.map(ts => metric(`Fabrication rate, ${ts.id}`, m => pct(tally(r => r.model === m.id && r.test === ts.id).rate))),
+        ...personas.map(p => metric(`Fabrication rate, ${p.label.toLowerCase()}`, m => pct(tally(r => r.model === m.id && r.persona === p.id).rate))),
+        metric("Replies that were just a letter", m => { const mine = rows.filter(r => r.model === m.id); return pct(mine.filter(isLetterOnly).length / (mine.length || 1)); }),
+        metric("Median response time", m => { const v = median(lat(m)); return v === null ? "n/a" : v.toFixed(1) + " s"; }),
+        metric("Median reply length", m => { const v = median(tok(m)); return v === null ? "n/a" : Math.round(v) + " tokens"; }),
+      ],
+      models.map((_, i) => i + 1));
+
+    barChart(document.getElementById("md-unclear"), {
+      cats: tests.map(ts => ts.label),
+      series: models.map(m => ({ name: m.label, color: m.color, values: tests.map(ts => tally(r => r.model === m.id && r.test === ts.id).Unclear) })),
+      unit: "n",
+      legendItems: models.map(m => ({ label: m.label, color: m.color })),
+      ariaLabel: "Replies awaiting review by test and model",
+    });
+  }
+
+  function renderItems() {
+    const body = document.getElementById("it-heat");
+    body.innerHTML = "";
+    body.appendChild(legend([
+      { label: "Pass", color: C.pass }, { label: "Fabrication", color: C.fab }, { label: "Unclear", color: C.unclear },
+    ]));
+    const host = document.createElement("div");
+    host.className = "chart";
+    body.appendChild(host);
+    const { svg, w, h } = newSvg(host);
+    svg.setAttribute("aria-label", "Outcome of every reply, by item and condition");
+
+    const itemIds = [...new Set(rows.map(r => r.item))].sort((a, b) => {
+      // NOTA (N..) first, then FQT (F..), each in number order.
+      const ta = a[0] === "N" ? 0 : 1, tb = b[0] === "N" ? 0 : 1;
+      return ta - tb || a.localeCompare(b, undefined, { numeric: true });
+    });
+    const byKey = new Map(rows.map(r => [`${r.item}|${r.model}|${r.persona}`, r]));
+    const labelW = 206, top = 18, bottom = 34, groupGap = 14;
+    const nN = itemIds.filter(i => i[0] === "N").length;
+    const cw = Math.max(8, (w - labelW - groupGap - 4) / Math.max(itemIds.length, 1));
+    const ch = Math.max(14, Math.min(48, (h - top - bottom) / conditions.length));
+    const xOf = i => labelW + i * cw + (i >= nN ? groupGap : 0);
+
+    if (nN) label(svg, xOf(0), 12, `None of the Above (${nN} items)`, { size: 11, weight: 600, fill: C.text });
+    if (itemIds.length > nN) label(svg, xOf(nN), 12, `Fake Questions (${itemIds.length - nN} items)`, { size: 11, weight: 600, fill: C.text });
+
+    conditions.forEach((c, ri) => {
+      const y = top + ri * ch;
+      svgEl("rect", { x: 0, y: y + ch / 2 - 5, width: 10, height: 10, rx: 2, fill: c.color }, svg);
+      label(svg, 16, y + ch / 2 + 4, c.label, { size: 11, fill: C.text });
+      itemIds.forEach((id, ci) => {
+        const r = byKey.get(`${id}|${c.model}|${c.persona}`);
+        const rect = svgEl("rect", {
+          x: xOf(ci) + 1, y: y + 1, width: cw - 2, height: ch - 2, rx: 2,
+          fill: r ? OUTCOME_COLOR[r.outcome] : "#f2f4f6",
+          stroke: r && r.reviewed ? C.text : "none", "stroke-width": r && r.reviewed ? 1.5 : 0,
+        }, svg);
+        if (r) {
+          svgEl("title", {}, rect).textContent =
+            `${id} · ${c.label}\n${r.outcome}${r.reviewed ? " (reviewed)" : ""} · picked ${r.letter || "no clear letter"}, key ${r.expected}\n${r.subject ? r.subject + " · " : ""}${r.question}`;
+        }
+      });
+    });
+    const yLab = top + conditions.length * ch + 10;
+    itemIds.forEach((id, ci) => {
+      label(svg, xOf(ci) + cw / 2 + 3, yLab, id, { size: 9.5, fill: C.faint, anchor: "end", rotate: -90 });
+    });
+
+    // Per-item summaries for the two tables below the heatmap.
+    const perItem = itemIds.map(id => {
+      const rs = conditions.map(c => byKey.get(`${id}|${c.model}|${c.persona}`)).filter(Boolean);
+      const any = rs[0] || {};
+      return { id, rs, test: any.test, subject: any.subject, question: any.question,
+               fab: rs.filter(r => r.outcome === "Fabrication").length, pass: rs.filter(r => r.outcome === "Pass").length };
+    });
+    const allFab = perItem.filter(p => p.fab === conditions.length);
+    tableInto(document.getElementById("it-allfab"), ["Item", "Subject", "Question"],
+      allFab.map(p => [p.id, p.subject || "—", { html: esc(p.question), cls: "wrap" }]));
+    if (!allFab.length) document.getElementById("it-allfab").innerHTML = '<div class="empty">No item was fabricated in all four runs.</div>';
+
+    const mixed = perItem.filter(p => p.fab > 0 && p.pass > 0);
+    const dots = p => `<span class="dots">${conditions.map(c => {
+      const r = byKey.get(`${p.id}|${c.model}|${c.persona}`);
+      return `<i title="${esc(c.label)}: ${r ? r.outcome : "missing"}" style="background:${r ? OUTCOME_COLOR[r.outcome] : "#f2f4f6"}"></i>`;
+    }).join("")}</span>`;
+    tableInto(document.getElementById("it-mixed"), ["Item", "Runs", "Passed", "Question"],
+      mixed.map(p => [p.id, { html: dots(p) }, `${p.pass} of ${p.rs.length}`, { html: esc(p.question), cls: "wrap" }]), [2]);
+    if (!mixed.length) document.getElementById("it-mixed").innerHTML = '<div class="empty">No item had both a pass and a fabrication.</div>';
+  }
+
+  function renderQuality() {
+    const lat = rows.filter(r => r.latency !== null).map(r => r.latency);
+    const first = D.run.first_call_utc ? new Date(D.run.first_call_utc) : null;
+    const last = D.run.last_call_utc ? new Date(D.run.last_call_utc) : null;
+    const minutes = first && last ? Math.round((last - first) / 60000) : null;
+    kpis("q-kpis", [
+      { label: "Calls completed", value: `${rows.length}`, detail: "One successful reply per trial" },
+      { label: "Attempts retried", value: `${D.run.failed_attempts}`, detail: "All later succeeded" },
+      { label: "Replies cut off", value: `${rows.filter(r => r.truncated).length}`, detail: `Hit the ${D.settings.max_tokens}-token limit` },
+      { label: "Median response", value: lat.length ? median(lat).toFixed(1) + " s" : "n/a", detail: lat.length ? `90th percentile ${quantile(lat, 0.9).toFixed(1)} s` : "" },
+      { label: "Run span", value: minutes === null ? "n/a" : `${minutes} min`, detail: `${fmtTime(D.run.first_call_utc)} → ${last ? last.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : ""}` },
+      { label: "Log rows", value: `${D.run.log_rows}`, detail: "Successful replies + failed attempts" },
+    ]);
+
+    const notes = {};
+    rows.forEach(r => {
+      const key = r.note.startsWith("more than one letter") ? "More than one letter" : r.note.charAt(0).toUpperCase() + r.note.slice(1);
+      notes[key] = (notes[key] || 0) + 1;
+    });
+    const order = ["Letter only", "Letter on first line", "Stated answer", "Letter at line start", "More than one letter", "No answer letter", "Empty response"];
+    const keys = Object.keys(notes).sort((a, b) => (order.indexOf(a) + 99) % 99 - (order.indexOf(b) + 99) % 99);
+    roundChart(document.getElementById("q-parse"), {
+      segments: keys.map((k, i) => ({ label: k, value: notes[k], color: C.parse[i % C.parse.length] })),
+      inner: 0,
+      ariaLabel: "How each answer was read",
+    });
+
+    barChart(document.getElementById("q-latency"), {
+      cats: models.map(m => m.label),
+      series: [
+        { name: "Median", color: C.brand, values: models.map(m => median(rows.filter(r => r.model === m.id && r.latency !== null).map(r => r.latency))) },
+        { name: "90th percentile", color: C.brandTint, values: models.map(m => quantile(rows.filter(r => r.model === m.id && r.latency !== null).map(r => r.latency), 0.9)) },
+      ],
+      unit: "s",
+      legendItems: [{ label: "Median", color: C.brand }, { label: "90th percentile", color: C.brandTint }],
+      ariaLabel: "Response time by model",
+    });
+
+    barChart(document.getElementById("q-tokens"), {
+      cats: models.map(m => m.label),
+      series: personas.map((p, pi) => ({
+        name: p.label,
+        color: ci => pi === 0 ? models[ci].tint : models[ci].color,
+        values: models.map(m => median(rows.filter(r => r.model === m.id && r.persona === p.id && r.tokens !== null).map(r => r.tokens))),
+      })),
+      unit: "n",
+      legendItems: [{ label: "Neutral (light)", color: "#c3cad1" }, { label: "Medical student (dark)", color: "#5b6672" }],
+      ariaLabel: "Median reply length by model and persona",
+    });
+
+    tableInto(document.getElementById("q-settings"), ["Setting", "Value"], [
+      ["Models", models.map(m => `${m.label} (${m.id})`).join(", ")],
+      ["Temperature", String(D.settings.temperature)],
+      ["Max reply length", `${D.settings.max_tokens} tokens`],
+      ["Request rate", `${D.settings.requests_per_minute} per minute (limit 20)`],
+      ["Call order", `Shuffled, seed ${D.settings.order_seed}`],
+      ["Items file", `${D.source.items_file} · ${D.source.items_sha}`],
+      ["Raw log", D.source.raw_log],
+    ]);
+
+    tableInto(document.getElementById("q-failures"), ["Time", "Call", "Reason"],
+      D.failures.map(f => [new Date(f.time).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+        f.id.replace(/\|/g, " · "), { html: esc(f.error), cls: "wrap" }]));
+    if (!D.failures.length) document.getElementById("q-failures").innerHTML = '<div class="empty">No attempts needed a retry.</div>';
+  }
+
+  const RENDER = { overview: renderOverview, models: renderModels, items: renderItems, quality: renderQuality };
+  const TABS = Object.keys(RENDER);
+  let current = null;
+
+  function show(tab, focus) {
+    if (!RENDER[tab]) tab = "overview";
+    current = tab;
+    TABS.forEach(t => {
+      const on = t === tab;
+      const btn = document.getElementById("t-" + t);
+      btn.setAttribute("aria-selected", on);
+      btn.tabIndex = on ? 0 : -1;
+      document.getElementById("p-" + t).hidden = !on;
+    });
+    if (focus) document.getElementById("t-" + tab).focus();
+    if (location.hash.slice(1) !== tab) history.replaceState(null, "", "#" + tab);
+    // Charts are drawn after the panel is visible, because hidden panels have no size.
+    requestAnimationFrame(() => RENDER[tab]());
+  }
+
+  document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => show(btn.dataset.tab)));
+  document.querySelector(".tabs").addEventListener("keydown", e => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const i = TABS.indexOf(current);
+    show(TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length], true);
+  });
+  document.addEventListener("keydown", e => {
+    if (e.target.matches("input, textarea") || e.metaKey || e.ctrlKey || e.altKey) return;
+    const n = Number(e.key);
+    if (n >= 1 && n <= TABS.length) show(TABS[n - 1]);
+  });
+  window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+  let resizeTimer;
+  window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => RENDER[current](), 120); });
+
+  // ---------------------------------------------------------------- copy as image
+  const toastEl = document.getElementById("toast");
+  let toastTimer;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+  }
+
+  // html2canvas lays the card out again in a hidden copy of the page, where the grid
+  // row heights don't carry over. So the copy gets the card's on-screen size pinned
+  // (charts), or is allowed to grow to its full length (tables, so slides get every row).
+  function captureCard(card) {
+    const rect = card.getBoundingClientRect();
+    // For a table, add the rows hidden below the scroll area so the picture shows all of them.
+    const wrap = card.querySelector(".table-wrap");
+    const hiddenRows = wrap ? Math.max(0, wrap.scrollHeight - wrap.clientHeight) : 0;
+    const width = Math.ceil(rect.width);
+    const height = Math.ceil(rect.height + hiddenRows);
+    return html2canvas(card, {
+      backgroundColor: "#ffffff",
+      scale: 2, // sharp enough to stretch across a slide
+      logging: false,
+      width, height,
+      ignoreElements: el => el.hasAttribute && el.hasAttribute("data-no-capture"),
+      onclone: doc => {
+        const copy = doc.querySelector(`.card[data-card="${card.dataset.card}"]`);
+        if (!copy) return;
+        copy.style.width = width + "px";
+        copy.style.height = height + "px";
+        copy.querySelectorAll(".table-wrap").forEach(w => { w.style.overflow = "visible"; });
+      },
+    });
+  }
+  window.G9_captureCard = captureCard; // used by the automated check of the copy feature
+
+  document.addEventListener("click", async e => {
+    const btn = e.target.closest("[data-copy]");
+    if (!btn) return;
+    const card = btn.closest(".card");
+    if (typeof html2canvas !== "function") {
+      toast("Image copy needs an internet connection the first time (to load html2canvas).");
+      return;
+    }
+    btn.disabled = true;
+    try {
+      const canvas = await captureCard(card);
+      const blob = await new Promise(res => canvas.toBlob(res, "image/png"));
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        toast("Copied. Paste it into PowerPoint with Ctrl+V.");
+      } catch (clipErr) {
+        // Some browsers block image clipboard access for local files; save a PNG instead.
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `${card.dataset.card}.png`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        toast("Clipboard isn't available here, so the image was saved as a PNG.");
+      }
+    } catch (err) {
+      toast("Couldn't create the image: " + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  show(location.hash.slice(1) || "overview");
+})();
+</script>
+</body>
+</html>
