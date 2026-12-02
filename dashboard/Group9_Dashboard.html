@@ -384,6 +384,7 @@
   const personaLabel = id => (personas.find(p => p.id === id) || { label: id }).label;
   const fmtTime = iso => iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
   const isLetterOnly = r => r.note === "letter only";
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
   // Heatmap and "mixed results" rows always use this order.
   const conditions = [];
@@ -574,7 +575,7 @@
     `Group 9 · ${models.map(m => m.label).join(" vs ")} · ${rows.length} replies · ${tests.length} tests × ${personas.length} personas`;
   const status = document.getElementById("hdr-status");
   if (totalT.Unclear) {
-    status.textContent = `Provisional · ${totalT.Unclear} replies awaiting review`;
+    status.textContent = `Provisional · ${plural(totalT.Unclear, "reply", "replies")} awaiting review`;
   } else {
     status.textContent = "All replies scored";
     status.classList.add("done");
@@ -658,7 +659,9 @@
     });
     items.push(`<b>Replies that were just a letter, as the prompt asked:</b> ${fmt.join(", ")}.`);
     const cautions = [];
-    if (totalT.Unclear) cautions.push(`${totalT.Unclear} replies are still Unclear and not in any rate, so these figures can change after review.`);
+    if (totalT.Unclear) cautions.push(totalT.Unclear === 1
+      ? "1 reply is still Unclear and not in any rate."
+      : `${totalT.Unclear} replies are still Unclear and not in any rate, so these figures can change after review.`);
     cautions.push("Each condition has only 25 items, so a gap of a few points can come down to one or two questions.");
 
     document.getElementById("ov-findings").innerHTML =
